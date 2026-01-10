@@ -1,0 +1,368 @@
+<div class="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">
+  <!-- Header -->
+  <div class="bg-black/20 backdrop-blur-sm border-b border-white/10">
+    <div class="container mx-auto px-4 py-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-3xl font-bold text-white mb-2">📊 Lịch Sử Thí Nghiệm</h1>
+          <p class="text-gray-300">Xem và quản lý kết quả thí nghiệm đã lưu</p>
+        </div>
+        <div class="flex items-center gap-4">
+          <!-- Save Status Indicator -->
+          <div class="flex items-center gap-2">
+            <div [ngClass]="{
+              'w-3 h-3 rounded-full': true,
+              'bg-green-500 animate-pulse': saveStatus() === 'saving',
+              'bg-green-500': saveStatus() === 'success',
+              'bg-red-500': saveStatus() === 'error',
+              'bg-gray-500': saveStatus() === 'idle'
+            }"></div>
+            <span class="text-sm text-gray-300">
+              {{ saveStatus() === 'saving' ? 'Đang lưu...' : 
+                 saveStatus() === 'success' ? 'Đã lưu' :
+                 saveStatus() === 'error' ? 'Lỗi lưu' : 'Sẵn sàng' }}
+            </span>
+          </div>
+          
+          <button 
+            (click)="loadHistory()"
+            [disabled]="isLoading()"
+            class="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 text-white rounded-lg transition-colors disabled:opacity-50 flex items-center gap-2">
+            <span *ngIf="!isLoading()" class="text-lg">🔄</span>
+            <span *ngIf="isLoading()" class="animate-spin text-lg">⏳</span>
+            <span *ngIf="!isLoading()">Làm mới</span>
+            <span *ngIf="isLoading()">Đang đồng bộ...</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="container mx-auto px-4 py-8">
+    <!-- Authentication Check -->
+    <div *ngIf="!isAuthenticated()" class="text-center py-12">
+      <div class="bg-white/10 backdrop-blur-sm rounded-xl p-8 border border-white/20 max-w-md mx-auto">
+        <div class="text-6xl mb-4">🔐</div>
+        <h2 class="text-2xl font-bold text-white mb-4">Cần đăng nhập</h2>
+        <p class="text-gray-300 mb-6">Bạn cần đăng nhập để xem lịch sử thí nghiệm của mình.</p>
+        <button 
+          (click)="router.navigate(['/login'])"
+          class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors">
+          Đăng nhập ngay
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div *ngIf="isAuthenticated()">
+      <!-- Statistics Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div class="bg-white/10 backdrop-blur-sm rounded-xl p-6 border border-white/20">
+          <div class="flex items-center">
+            <div class="p-3 bg-blue-500/20 rounded-lg">
+              <span class="text-2xl">🧪</span>
+            </div>
+            <div class="ml-4">
+              <p class="text-gray-300 text-sm">Tổng kết quả</p>
+              <p class="text-2xl font-bold text-white">{{ totalEntries() }}</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white/10 backdrop-blur-sm rounded-xl p-6 border border-white/20">
+          <div class="p-3 bg-green-500/20 rounded-lg">
+            <span class="text-2xl">📈</span>
+          </div>
+          <div class="ml-4">
+            <p class="text-gray-300 text-sm">Hiệu suất trung bình</p>
+            <p class="text-2xl font-bold text-white">{{ averageEfficiency().toFixed(1) }}%</p>
+          </div>
+        </div>
+
+        <div class="bg-white/10 backdrop-blur-sm rounded-xl p-6 border border-white/20">
+          <div class="flex items-center">
+            <div class="p-3 bg-purple-500/20 rounded-lg">
+              <span class="text-2xl">🏆</span>
+            </div>
+            <div class="ml-4">
+              <p class="text-gray-300 text-sm">Hiệu suất tốt nhất</p>
+              <p class="text-2xl font-bold text-white">{{ bestEfficiency().toFixed(1) }}%</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div class="bg-white/10 backdrop-blur-sm rounded-xl p-6 border border-white/20 mb-8">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-semibold text-white">🔍 Bộ lọc</h3>
+          <button 
+            (click)="toggleFilters()"
+            class="text-blue-400 hover:text-blue-300 transition-colors">
+            {{ showFilters() ? 'Ẩn bộ lọc' : 'Hiện bộ lọc' }}
+          </button>
+        </div>
+
+        <div *ngIf="showFilters()" class="space-y-4">
+          <!-- Search -->
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-2">Tìm kiếm</label>
+            <input 
+              type="text"
+              [(ngModel)]="searchText"
+              (input)="applyFilters()"
+              placeholder="Tìm theo tên thí nghiệm, loại, hoặc tag..."
+              class="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Experiment Type Filter -->
+            <div>
+              <label class="block text-sm font-medium text-gray-300 mb-2">Loại thí nghiệm</label>
+              <select 
+                [(ngModel)]="experimentTypeFilter"
+                (change)="applyFilters()"
+                class="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option *ngFor="let type of experimentTypes" [value]="type.value">{{ type.label }}</option>
+              </select>
+            </div>
+
+            <!-- Date Range -->
+            <div>
+              <label class="block text-sm font-medium text-gray-300 mb-2">Từ ngày</label>
+              <input 
+                type="date"
+                [(ngModel)]="dateRangeStart"
+                (change)="applyFilters()"
+                class="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-gray-300 mb-2">Đến ngày</label>
+              <input 
+                type="date"
+                [(ngModel)]="dateRangeEnd"
+                (change)="applyFilters()"
+                class="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <!-- Efficiency Range -->
+            <div>
+              <label class="block text-sm font-medium text-gray-300 mb-2">Hiệu suất tối thiểu (%)</label>
+              <input 
+                type="number"
+                [(ngModel)]="minEfficiency"
+                (input)="applyFilters()"
+                min="0" max="100"
+                placeholder="0"
+                class="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+          </div>
+
+          <div class="flex gap-4">
+            <button 
+              (click)="clearFilters()"
+              class="px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-lg transition-colors">
+              Xóa bộ lọc
+            </button>
+            <button 
+              (click)="exportMultiple(filteredEntries())"
+              [disabled]="filteredEntries().length === 0"
+              class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors disabled:opacity-50">
+              Xuất tất cả ({{ filteredEntries().length }})
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Loading State -->
+      <div *ngIf="isLoading()" class="text-center py-12">
+        <div class="animate-spin w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full mx-auto mb-4"></div>
+        <p class="text-gray-300">Đang tải lịch sử thí nghiệm...</p>
+      </div>
+
+      <!-- Empty State -->
+      <div *ngIf="!isLoading() && filteredEntries().length === 0" class="text-center py-12">
+        <div class="bg-white/10 backdrop-blur-sm rounded-xl p-8 border border-white/20 max-w-md mx-auto">
+          <div class="text-6xl mb-4">📝</div>
+          <h2 class="text-2xl font-bold text-white mb-4">Chưa có kết quả nào</h2>
+          <p class="text-gray-300 mb-6">
+            {{ totalEntries() === 0 ? 
+               'Bạn chưa có kết quả thí nghiệm nào. Hãy chạy một thí nghiệm để xem kết quả ở đây!' :
+               'Không tìm thấy kết quả nào phù hợp với bộ lọc hiện tại.' }}
+          </p>
+          <button 
+            (click)="router.navigate(['/simulations'])"
+            class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors">
+            Chạy thí nghiệm
+          </button>
+        </div>
+      </div>
+
+      <!-- History Entries -->
+      <div *ngIf="!isLoading() && filteredEntries().length > 0" class="space-y-4">
+        <div 
+          *ngFor="let entry of filteredEntries(); trackBy: trackByEntryId"
+          [attr.data-entry-id]="entry.id"
+          class="bg-white/10 backdrop-blur-sm rounded-xl p-6 border border-white/20 hover:bg-white/15 transition-all cursor-pointer"
+          (click)="selectEntry(entry)">
+          
+          <div class="flex items-start justify-between">
+            <div class="flex-1">
+              <div class="flex items-center gap-3 mb-2">
+                <h3 class="text-lg font-semibold text-white">{{ entry.experimentTitle }}</h3>
+                <span class="px-2 py-1 bg-blue-500/20 text-blue-300 text-xs rounded-full">
+                  {{ getExperimentTypeLabel(entry.experimentType) }}
+                </span>
+                <span 
+                  *ngIf="entry.efficiency"
+                  [ngClass]="'px-2 py-1 text-xs rounded-full ' + getEfficiencyBadge(entry.efficiency)">
+                  {{ entry.efficiency.toFixed(1) }}%
+                </span>
+              </div>
+              
+              <div class="flex items-center gap-4 text-sm text-gray-300 mb-3">
+                <span>📅 {{ formatDate(entry.timestamp) }}</span>
+                <span>⏱️ {{ formatDuration(entry.duration) }}</span>
+                <span *ngIf="entry.tags.length > 0">
+                  🏷️ {{ entry.tags.join(', ') }}
+                </span>
+              </div>
+
+              <!-- Key Results Preview -->
+              <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                <div *ngIf="entry.results.ph" class="text-gray-300">
+                  <span class="text-gray-400">pH:</span> {{ entry.results.ph.toFixed(2) }}
+                </div>
+                <div *ngIf="entry.results.gasVolume" class="text-gray-300">
+                  <span class="text-gray-400">Khí:</span> {{ entry.results.gasVolume.toFixed(2) }}L
+                </div>
+                <div *ngIf="entry.results.mass" class="text-gray-300">
+                  <span class="text-gray-400">Khối lượng:</span> {{ entry.results.mass.toFixed(3) }}g
+                </div>
+                <div *ngIf="entry.results.color" class="text-gray-300">
+                  <span class="text-gray-400">Màu:</span> 
+                  <span class="inline-block w-4 h-4 rounded-full ml-1" [style.background-color]="entry.results.color"></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 ml-4">
+              <button 
+                (click)="rerunExperiment(entry); $event.stopPropagation()"
+                class="p-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"
+                title="Chạy lại thí nghiệm">
+                🔄
+              </button>
+              <button 
+                (click)="exportEntry(entry); $event.stopPropagation()"
+                class="p-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors"
+                title="Xuất dữ liệu">
+                📥
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Entry Details Modal -->
+    <div 
+      *ngIf="selectedEntry()"
+      class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+      (click)="closeDetails()">
+      
+      <div 
+        class="bg-slate-800 rounded-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto"
+        (click)="$event.stopPropagation()">
+        
+        <div class="p-6 border-b border-gray-700">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-2xl font-bold text-white mb-2">{{ selectedEntry()!.experimentTitle }}</h2>
+              <div class="flex items-center gap-4 text-sm text-gray-300">
+                <span>📅 {{ formatDate(selectedEntry()!.timestamp) }}</span>
+                <span>⏱️ {{ formatDuration(selectedEntry()!.duration) }}</span>
+                <span 
+                  *ngIf="selectedEntry()!.efficiency"
+                  [ngClass]="'px-2 py-1 text-xs rounded-full ' + getEfficiencyBadge(selectedEntry()!.efficiency)">
+                  Hiệu suất: {{ selectedEntry()!.efficiency!.toFixed(1) }}%
+                </span>
+              </div>
+            </div>
+            <button 
+              (click)="closeDetails()"
+              class="p-2 hover:bg-gray-700 rounded-lg transition-colors">
+              <span class="text-2xl text-gray-400">✕</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="p-6 space-y-6">
+          <!-- Parameters -->
+          <div>
+            <h3 class="text-lg font-semibold text-white mb-4">⚙️ Thông số thí nghiệm</h3>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div class="bg-white/10 rounded-lg p-4">
+                <p class="text-gray-400 text-sm">Nhiệt độ</p>
+                <p class="text-white font-semibold">{{ selectedEntry()!.parameters.temperature }}°C</p>
+              </div>
+              <div class="bg-white/10 rounded-lg p-4">
+                <p class="text-gray-400 text-sm">Nồng độ</p>
+                <p class="text-white font-semibold">{{ selectedEntry()!.parameters.concentration }} mol/L</p>
+              </div>
+              <div class="bg-white/10 rounded-lg p-4">
+                <p class="text-gray-400 text-sm">Thể tích</p>
+                <p class="text-white font-semibold">{{ selectedEntry()!.parameters.volume }} L</p>
+              </div>
+              <div class="bg-white/10 rounded-lg p-4">
+                <p class="text-gray-400 text-sm">Thời gian</p>
+                <p class="text-white font-semibold">{{ selectedEntry()!.parameters.time }}s</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Results -->
+          <div>
+            <h3 class="text-lg font-semibold text-white mb-4">📊 Kết quả</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div *ngIf="selectedEntry()!.results.ph" class="bg-white/10 rounded-lg p-4">
+                <p class="text-gray-400 text-sm">pH</p>
+                <p class="text-white font-semibold text-xl">{{ selectedEntry()!.results.ph!.toFixed(2) }}</p>
+              </div>
+              <div *ngIf="selectedEntry()!.results.gasVolume" class="bg-white/10 rounded-lg p-4">
+                <p class="text-gray-400 text-sm">Thể tích khí</p>
+                <p class="text-white font-semibold text-xl">{{ selectedEntry()!.results.gasVolume!.toFixed(2) }} L</p>
+              </div>
+              <div *ngIf="selectedEntry()!.results.mass" class="bg-white/10 rounded-lg p-4">
+                <p class="text-gray-400 text-sm">Khối lượng</p>
+                <p class="text-white font-semibold text-xl">{{ selectedEntry()!.results.mass!.toFixed(3) }} g</p>
+              </div>
+              <div *ngIf="selectedEntry()!.results.color" class="bg-white/10 rounded-lg p-4">
+                <p class="text-gray-400 text-sm">Màu sắc</p>
+                <div class="flex items-center gap-2">
+                  <span class="inline-block w-6 h-6 rounded-full border border-white/20" [style.background-color]="selectedEntry()!.results.color"></span>
+                  <span class="text-white font-semibold">{{ selectedEntry()!.results.color }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Actions -->
+          <div class="flex gap-4 pt-4 border-t border-gray-700">
+            <button 
+              (click)="rerunExperiment(selectedEntry()!)"
+              class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors">
+              🔄 Chạy lại thí nghiệm
+            </button>
+            <button 
+              (click)="exportEntry(selectedEntry()!)"
+              class="px-6 py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors">
+              📥 Xuất dữ liệu
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

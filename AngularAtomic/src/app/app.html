@@ -1,0 +1,12 @@
+<div class="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+  <app-navbar></app-navbar>
+
+  <main class="flex-1 pt-16">
+    <div id="page-root" class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6">
+      <router-outlet></router-outlet>
+    </div>
+  </main>
+
+  <!-- Floating Chatbox (hiển thị trên tất cả các trang trừ trang chatbox) -->
+  <app-floating-chatbox></app-floating-chatbox>
+</div>
